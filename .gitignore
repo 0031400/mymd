@@ -1,0 +1,29 @@
+# Build outputs
+build/
+build-*/
+CMakeFiles/
+CMakeCache.txt
+Makefile*
+release/
+debug/
+*.o
+*.obj
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.moc
+moc_*.cpp
+moc_*.h
+ui_*.h
+qrc_*.cpp
+
+# IDE & local artifacts
+.vs/
+.vscode/
+.idea/
+*.user
+*.autosave
+screenshot.png
