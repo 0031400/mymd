@@ -368,6 +368,10 @@ bool MainWindow::maybeSave() {
     return ret == QMessageBox::Discard;
 }
 
+bool MainWindow::openFilePath(const QString &filePath) {
+    return loadFile(filePath);
+}
+
 bool MainWindow::loadFile(const QString &filePath) {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {

@@ -27,3 +27,4 @@ qrc_*.cpp
 *.user
 *.autosave
 screenshot.png
+mode_*.png

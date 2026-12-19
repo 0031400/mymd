@@ -22,6 +22,7 @@ public:
     };
 
     explicit MainWindow(QWidget *parent = nullptr);
+    bool openFilePath(const QString &filePath);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
