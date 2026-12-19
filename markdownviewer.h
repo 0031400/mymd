@@ -8,7 +8,6 @@
 #include <QUrl>
 
 class QNetworkAccessManager;
-class QNetworkReply;
 
 class MarkdownViewer : public QTextBrowser {
     Q_OBJECT
@@ -19,6 +18,9 @@ public:
     void setMarkdownContent(const QString &markdown, const QString &baseDir);
     void clearImageCache();
     int cachedImageCount() const { return imageCache_.size(); }
+
+signals:
+    void imageCacheChanged(int count);
 
 protected:
     QVariant loadResource(int type, const QUrl &name) override;

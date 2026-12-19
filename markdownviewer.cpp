@@ -1,11 +1,11 @@
 ﻿#include "markdownviewer.h"
 
-#include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QRegularExpression>
 #include <QScrollBar>
 #include <QTextDocument>
 
@@ -24,12 +24,39 @@ void MarkdownViewer::setMarkdownContent(const QString &markdown, const QString &
     } else {
         document()->setBaseUrl(QUrl());
     }
+
+    // Pre-scan markdown for remote image URLs so async downloads start immediately
+    static const QRegularExpression imgRe(QStringLiteral(R"(!\[[^\]]*\]\(\s*(https?://[^\s\)]+)[^)]*\))"));
+    auto it = imgRe.globalMatch(currentMarkdown_);
+    while (it.hasNext()) {
+        const QString urlStr = it.next().captured(1).trimmed();
+        const QUrl url(urlStr);
+        if (url.isValid() && !imageCache_.contains(urlStr)) {
+            fetchRemoteImage(url, urlStr);
+        }
+    }
+
     setMarkdown(currentMarkdown_);
+
+    // Register all cached remote images on the document and force relayout if needed
+    for (auto cacheIt = imageCache_.constBegin(); cacheIt != imageCache_.constEnd(); ++cacheIt) {
+        const QUrl url(cacheIt.key());
+        if (url.scheme() == QLatin1String("http") || url.scheme() == QLatin1String("https")) {
+            QImage scaled = cacheIt.value();
+            if (scaled.width() > 960) {
+                scaled = scaled.scaledToWidth(960, Qt::SmoothTransformation);
+            }
+            document()->addResource(QTextDocument::ImageResource, url, scaled);
+        }
+    }
+    document()->markContentsDirty(0, document()->characterCount());
+    viewport()->update();
 }
 
 void MarkdownViewer::clearImageCache() {
     imageCache_.clear();
     failedUrls_.clear();
+    emit imageCacheChanged(0);
 }
 
 QUrl MarkdownViewer::resolveUrl(const QUrl &name) const {
@@ -63,11 +90,18 @@ QVariant MarkdownViewer::loadResource(int type, const QUrl &name) {
         return cachedIt.value();
     }
 
+    const QString rawKey = name.toString();
+    const auto rawIt = imageCache_.constFind(rawKey);
+    if (rawIt != imageCache_.constEnd()) {
+        return rawIt.value();
+    }
+
     if (resolved.isLocalFile()) {
         const QString localPath = resolved.toLocalFile();
         QImage img(localPath);
         if (!img.isNull()) {
             imageCache_.insert(cacheKey, img);
+            emit imageCacheChanged(imageCache_.size());
             return img;
         }
         return QVariant();
@@ -75,7 +109,6 @@ QVariant MarkdownViewer::loadResource(int type, const QUrl &name) {
 
     if (resolved.scheme() == QLatin1String("http") || resolved.scheme() == QLatin1String("https")) {
         fetchRemoteImage(resolved, cacheKey);
-        // Return a tiny placeholder until async download completes.
         return QVariant();
     }
 
@@ -83,7 +116,7 @@ QVariant MarkdownViewer::loadResource(int type, const QUrl &name) {
 }
 
 void MarkdownViewer::fetchRemoteImage(const QUrl &url, const QString &cacheKey) {
-    if (inFlight_.contains(cacheKey) || failedUrls_.contains(cacheKey)) {
+    if (inFlight_.contains(cacheKey) || failedUrls_.contains(cacheKey) || imageCache_.contains(cacheKey)) {
         return;
     }
     inFlight_.insert(cacheKey);
@@ -91,10 +124,10 @@ void MarkdownViewer::fetchRemoteImage(const QUrl &url, const QString &cacheKey) 
     QNetworkRequest req(url);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                      QNetworkRequest::NoLessSafeRedirectPolicy);
-    req.setRawHeader("User-Agent", "QtTextEditor/1.1");
+    req.setRawHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) QtTextEditor/1.1");
 
     QNetworkReply *reply = nam_->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, cacheKey]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, url, cacheKey]() {
         inFlight_.remove(cacheKey);
         reply->deleteLater();
 
@@ -110,7 +143,11 @@ void MarkdownViewer::fetchRemoteImage(const QUrl &url, const QString &cacheKey) 
             return;
         }
 
+        if (img.width() > 960) {
+            img = img.scaledToWidth(960, Qt::SmoothTransformation);
+        }
         imageCache_.insert(cacheKey, img);
+        emit imageCacheChanged(imageCache_.size());
         refreshMarkdownKeepScroll();
     });
 }
@@ -121,6 +158,15 @@ void MarkdownViewer::refreshMarkdownKeepScroll() {
     const int oldMax = vbar ? vbar->maximum() : 0;
 
     setMarkdown(currentMarkdown_);
+
+    for (auto cacheIt = imageCache_.constBegin(); cacheIt != imageCache_.constEnd(); ++cacheIt) {
+        const QUrl url(cacheIt.key());
+        if (url.scheme() == QLatin1String("http") || url.scheme() == QLatin1String("https")) {
+            document()->addResource(QTextDocument::ImageResource, url, cacheIt.value());
+        }
+    }
+    document()->markContentsDirty(0, document()->characterCount());
+    viewport()->update();
 
     if (vbar) {
         if (oldMax > 0) {

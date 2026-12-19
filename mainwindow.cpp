@@ -75,6 +75,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(editor_->verticalScrollBar(), &QScrollBar::valueChanged,
             this, &MainWindow::onEditorScrolled);
+    connect(preview_, &MarkdownViewer::imageCacheChanged, this, [this](int) { updateStatusBar(); });
     connect(preview_->verticalScrollBar(), &QScrollBar::valueChanged,
             this, &MainWindow::onPreviewScrolled);
 

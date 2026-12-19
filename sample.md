@@ -12,6 +12,8 @@
 
 ![本地测试图片](sample_local.png)
 
+![百度在线图片](https://www.baidu.com/img/PCtm_d9c8750bed0b3c7d089fa7d55720d6cf.png)
+
 ## 常见 Markdown 语法
 
 - 支持 *斜体*、**粗体**、~~删除线~~ 和 `行内代码`
