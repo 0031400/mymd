@@ -1,0 +1,11 @@
+CompileFlags:
+  CompilationDatabase: build-cmake
+  Add:
+    - --target=x86_64-pc-windows-msvc
+    - -std=c++17
+  Remove:
+    - /utf-8
+    - -Zc:*
+    - /Zc:*
+    - /external:*
+    - /showIncludes
