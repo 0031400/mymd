@@ -3,16 +3,13 @@ setlocal
 call "C:\Users\Administrator\app\Qt\qt6_msvc_env.bat"
 cd /d "%~dp0"
 
-if not exist build mkdir build
-cd build
-
-qmake6 ..\QtTextEditor.pro
+cmake -S . -B build-cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 if errorlevel 1 exit /b 1
 
-nmake
+cmake --build build-cmake --config Release
 if errorlevel 1 exit /b 1
 
-windeployqt --release release\QtTextEditor.exe
+windeployqt --release --no-translations build-cmake\QtTextEditor.exe
 if errorlevel 1 exit /b 1
 
-echo [OK] Build complete: %CD%\release\QtTextEditor.exe
+echo [OK] Build complete: %CD%\build-cmake\QtTextEditor.exe
